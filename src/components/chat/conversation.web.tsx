@@ -38,7 +38,7 @@ export function Conversation({
   emptyState,
   children,
 }: {
-  renderMessage: (info: { item: ChatMessage }) => ReactElement;
+  renderMessage: (info: { item: ChatMessage; index: number }) => ReactElement;
   emptyState?: ReactElement;
   children?: ReactNode;
 }) {
@@ -131,7 +131,7 @@ export function Conversation({
 
         {/* Message list */}
         <LegendList
-          ref={listRef}
+          ref={listRef as never}
           data={messages}
           renderItem={renderMessage as any}
           keyExtractor={(item) => (item as ChatMessage).id}
@@ -142,10 +142,11 @@ export function Conversation({
             marginHorizontal: "auto",
             paddingHorizontal: 8,
             paddingTop: 24,
-            gap: 20,
+            gap: 12,
           }}
           className="flex-1"
           estimatedItemSize={80}
+          showsVerticalScrollIndicator={false}
           onLayout={onScrollViewLayout}
           onScroll={onScroll}
           scrollEventThrottle={16}
@@ -153,17 +154,20 @@ export function Conversation({
         />
 
         {/* Scroll to bottom */}
-        {!isAtBottom && messages.length > 0 && (
-          <Pressable
-            onPress={scrollToBottom}
-            className="absolute left-1/2 z-10 flex -translate-x-1/2 h-7 flex-row items-center justify-center rounded-full border border-border/50 bg-card/90 px-3 shadow-float backdrop-blur-lg transition-all duration-200"
-            style={{ bottom: composerHeight + 16 }}
-          >
-            <Text className="text-xs text-muted-foreground leading-none">
-              ↓
-            </Text>
-          </Pressable>
-        )}
+        <Pressable
+          onPress={scrollToBottom}
+          aria-hidden={isAtBottom || messages.length === 0}
+          className={`absolute left-1/2 z-10 flex -translate-x-1/2 h-7 flex-row items-center justify-center rounded-full border border-border/50 bg-card/90 px-3 shadow-float backdrop-blur-lg transition-all duration-200 ease-out ${
+            !isAtBottom && messages.length > 0
+              ? "opacity-100 translate-y-0 scale-100"
+              : "opacity-0 translate-y-2 scale-95 pointer-events-none"
+          }`}
+          style={{ bottom: composerHeight + 16 }}
+        >
+          <Text className="text-xs text-muted-foreground leading-none">
+            ↓
+          </Text>
+        </Pressable>
 
         {children}
       </View>
@@ -186,7 +190,7 @@ export function ConversationEmptyState({
   icon?: string;
 }) {
   return (
-    <View className="flex flex-col items-center px-4">
+    <View className="flex flex-col items-center px-4 animate-fade-up">
       <Text className="text-center font-semibold text-2xl tracking-tight text-foreground md:text-3xl">
         {title}
       </Text>

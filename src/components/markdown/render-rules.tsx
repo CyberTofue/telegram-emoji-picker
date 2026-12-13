@@ -3,6 +3,7 @@ import {
   Text,
   Linking,
   Image,
+  ScrollView,
   type ImageProps,
   type ImageStyle,
   type ViewStyle,
@@ -82,17 +83,21 @@ const renderRules: RenderRules = {
     const imageProps: ImageProps = {
       source: { uri: node.url },
       style: styles.image as ImageStyle,
+      ...(node.alt
+        ? {
+            accessibilityLabel: node.alt,
+            alt: node.alt,
+            accessible: true,
+          }
+        : null),
     };
-    if (node.alt) {
-      imageProps.accessibilityLabel = node.alt;
-      imageProps.alt = node.alt;
-      imageProps.accessible = true;
-    }
     return <Image key={node.key} {...imageProps} />;
   },
   link: ({ node, styles, children, extras }) => {
-    const onPress = () =>
-      extras?.onPress(node.url) || (() => Linking.openURL(node.url));
+    const onPress = () => {
+      if (extras?.onPress) extras.onPress(node.url);
+      else void Linking.openURL(node.url);
+    };
     return (
       <Text key={node.key} onPress={onPress} style={getTextStyle(styles, 'link')}>
         {children}
@@ -106,7 +111,11 @@ const renderRules: RenderRules = {
   ),
   listItem: ({ node, styles, children, extras }) => (
     <View key={node.key} style={getViewStyle(styles, 'listItem')}>
-      {extras?.customListStyleType ? (
+      {typeof extras?.checked === 'boolean' ? (
+        <Text style={getTextStyle(styles, 'listBullet')}>
+          {extras.checked ? '☑' : '☐'}
+        </Text>
+      ) : extras?.customListStyleType ? (
         extras.customListStyleType
       ) : (
         <Text style={getTextStyle(styles, 'listBullet')}>{extras?.listStyleType}</Text>
@@ -115,9 +124,15 @@ const renderRules: RenderRules = {
     </View>
   ),
   table: ({ node, styles, children }) => (
-    <View key={node.key} style={getViewStyle(styles, '_VIEW_SAFE_table')}>
-      {children}
-    </View>
+    <ScrollView
+      key={node.key}
+      horizontal
+      nestedScrollEnabled
+      showsHorizontalScrollIndicator
+      contentContainerStyle={{ minWidth: '100%' }}
+    >
+      <View style={getViewStyle(styles, '_VIEW_SAFE_table')}>{children}</View>
+    </ScrollView>
   ),
   tableRow: ({ node, styles, children, extras }) => (
     <View
@@ -142,6 +157,7 @@ const renderRules: RenderRules = {
         style={[
           getTextStyle(styles, 'tableCellText'),
           extras?.isHeader && getTextStyle(styles, 'tableHeaderCellText'),
+          { textAlign: extras?.align?.[extras.cellIndex] ?? 'left' },
         ]}
       >
         {children}

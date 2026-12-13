@@ -1,3 +1,4 @@
+import * as Haptics from "expo-haptics";
 import { Icon } from "@/components/icon";
 import {
   Box,
@@ -10,7 +11,10 @@ import {
 } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { useState } from "react";
-import { ScrollView, Switch, Text, View } from "react-native";
+import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import Animated, { ZoomIn, ZoomOut } from "react-native-reanimated";
+
+type ToolAccess = "auto" | "on-demand" | "always";
 
 export default function CapabilitiesScreen() {
   const [artifacts, setArtifacts] = useState(true);
@@ -18,6 +22,7 @@ export default function CapabilitiesScreen() {
   const [webSearch, setWebSearch] = useState(true);
   const [searchChats, setSearchChats] = useState(true);
   const [generateMemory, setGenerateMemory] = useState(true);
+  const [toolAccess, setToolAccess] = useState<ToolAccess>("auto");
 
   return (
     <ScrollView
@@ -74,7 +79,7 @@ export default function CapabilitiesScreen() {
           <Text className="text-[15px] font-medium text-foreground">
             View your memory
           </Text>
-          <Text className="text-[13px] text-muted-foreground mt-0.5">
+          <Text className="text-[13px] font-medium text-muted-foreground mt-0.5">
             Updated 4d ago from your chats
           </Text>
         </View>
@@ -91,13 +96,29 @@ export default function CapabilitiesScreen() {
       <ToolAccessOption
         label="Auto"
         description="Agent chooses for you"
-        selected
+        selected={toolAccess === "auto"}
+        onPress={() => {
+          Haptics.selectionAsync();
+          setToolAccess("auto");
+        }}
       />
       <ToolAccessOption
         label="On demand"
         description="Load when needed. More messages, lower accuracy"
+        selected={toolAccess === "on-demand"}
+        onPress={() => {
+          Haptics.selectionAsync();
+          setToolAccess("on-demand");
+        }}
       />
-      <ToolAccessOption label="Always available" />
+      <ToolAccessOption
+        label="Always available"
+        selected={toolAccess === "always"}
+        onPress={() => {
+          Haptics.selectionAsync();
+          setToolAccess("always");
+        }}
+      />
     </ScrollView>
   );
 }
@@ -106,25 +127,35 @@ function ToolAccessOption({
   label,
   description,
   selected,
+  onPress,
 }: {
   label: string;
   description?: string;
   selected?: boolean;
+  onPress: () => void;
 }) {
   return (
-    <View className="flex-row items-center px-5 py-3 gap-4">
+    <Pressable
+      onPress={onPress}
+      className="flex-row items-center px-5 py-3 gap-4 active:bg-muted"
+    >
       <View className="flex-1">
-        <Text className="text-[17px] text-foreground">{label}</Text>
+        <Text className="text-[17px] font-medium text-foreground">{label}</Text>
         {description && (
-          <Text className="text-[13px] text-muted-foreground">
+          <Text className="text-[13px] font-medium text-muted-foreground">
             {description}
           </Text>
         )}
       </View>
-      {selected && (
-        <Icon icon={Check} className="w-5 h-5 text-blue-500" />
-      )}
-    </View>
+      {selected ? (
+        <Animated.View
+          entering={ZoomIn.springify().damping(24).stiffness(340)}
+          exiting={ZoomOut.duration(120)}
+        >
+          <Icon icon={Check} className="w-5 h-5 text-blue-500" />
+        </Animated.View>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -145,9 +176,9 @@ function CapabilityToggle({
     <View className="flex-row items-center px-5 py-3.5 gap-4">
       <Icon icon={icon} className="w-5 h-5 text-foreground" />
       <View className="flex-1 gap-0.5">
-        <Text className="text-[17px] text-foreground">{label}</Text>
+        <Text className="text-[17px] font-medium text-foreground">{label}</Text>
         {description && (
-          <Text className="text-[13px] text-muted-foreground leading-snug">
+          <Text className="text-[13px] font-medium text-muted-foreground leading-snug">
             {description}
           </Text>
         )}

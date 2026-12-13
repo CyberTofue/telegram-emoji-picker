@@ -40,7 +40,45 @@ cp .env.example .env
 | Variable              | Description                                                                                                                                                    |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ANTHROPIC_API_KEY`   | Your [Anthropic API key](https://console.anthropic.com/settings/keys). Used by the server-side chat API route (`app/api/chat+api.ts`) via `@ai-sdk/anthropic`. |
-| `EXPO_PUBLIC_MOCK_AI` | Set to `1` to use mock streaming responses instead of calling the Anthropic API. Useful for UI development without an API key.                                 |
+| `EXPO_PUBLIC_MOCK_AI` | Set to `1` to use mock streaming responses instead of calling the agent API. Useful for UI development without credentials.                                    |
+| `EXPO_PUBLIC_VORTEX_API_BASE` | Base URL of the Vortex agent API, e.g. `https://your-public-api.example.com`.                                                                        |
+| `EXPO_PUBLIC_VORTEX_API_TOKEN` | Bearer token sent with every `/v1` request.                                                                                                         |
+| `EXPO_PUBLIC_VORTEX_USER_ID` | User id that scopes history, Agent PCs, files and triggers. Defaults to `1`.                                                                          |
+
+### Agent API
+
+The chat screen talks to the Vortex agent API described in `AGENT_USAGE.md` through
+[`src/lib/vortex.ts`](src/lib/vortex.ts):
+
+- Agents are listed with `GET /v1/agents`, with create, detail, update, and delete requests using
+  `POST /v1/agents`, `GET`/`PATCH`/`DELETE /v1/agents/{id}`. The sidebar groups conversations by
+  agent using `GET /v1/agents/{id}/conversations`; newly created conversations are registered with
+  their selected agent.
+- Agent prompt bubbles use a shared white-and-black theme. Non-main agents receive a random avatar
+  body variant that is persisted locally; add future variants in `src/lib/agent-body.ts` and
+  `src/components/agent-avatar.tsx`.
+- `useVortexChat` registers a persisted conversation id, loads server-side history, streams turns
+  over SSE, and appends any `connect_urls` or `attachments` the turn returns. New empty chats
+  request a real server-generated welcome turn; its app-generated bootstrap prompt is hidden from
+  the transcript, and the conversation remains reusable until the user sends a message.
+- `useAgentPc` polls `GET /v1/agents/{id}/agent-pc`. The live-screen button only mounts while the
+  selected agent's desktop is running; `agent-screen` resolves its VNC `viewer_url` and hands it to
+  the system browser (the API exposes live video only). Agent PC controls and files are scoped to
+  the agent.
+- Rate limits (429 with `Retry-After`) and transient 502s are retried once; every other documented
+  status is surfaced as an error.
+- The active conversation keeps `GET /v1/conversations/{conversation_id}/events` open as SSE for
+  completed trigger runs, resumes with `Last-Event-ID`, and appends replies to that conversation.
+  Replies update the transcript while the app is open; local notifications are only shown when the
+  app is in the background (or the browser tab is hidden/unfocused). OS delivery while the app is
+  suspended or terminated still requires server push. Native notification icons are app-wide;
+  Expo Notifications does not expose a per-notification agent icon.
+- Development builds persist up to 300 sanitized event and notification diagnostics. Open
+  **Settings → Diagnostics** to refresh, clear, view, or share/copy them; message text and
+  credentials are excluded.
+
+With `EXPO_PUBLIC_MOCK_AI=0` and the three `EXPO_PUBLIC_VORTEX_*` values set, the app uses the real
+agent; with `1` it uses offline mock replies.
 
 ### Install & Run
 

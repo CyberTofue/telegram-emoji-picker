@@ -42,7 +42,7 @@ const FallbackAppleGlassView = ({
   return (
     <BlurView
       className={className}
-      style={[{ overflow: "hidden" }, StyleSheet.flatten(style) as ViewStyle]}
+      style={[{ overflow: "hidden" }, StyleSheet.flatten(style as never) as ViewStyle] as never}
       tint={fallbackTint}
       intensity={fallbackIntensity}
     >
@@ -74,7 +74,8 @@ function convertStylesToProps(
   if (!style) {
     return { style, props: {} as Record<string, unknown> };
   }
-  const flatStyle = (StyleSheet.flatten(style) || {}) as Record<string, unknown>;
+  const flatStyle = (StyleSheet.flatten(style as never) ||
+    {}) as unknown as Record<string, unknown>;
   const props: Record<string, unknown> = {};
 
   for (const [styleKey, propKey] of Object.entries(move)) {

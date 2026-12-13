@@ -1,7 +1,15 @@
 import * as WebBrowser from "expo-web-browser";
 import React from "react";
-import { Linking, Platform, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Linking,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useCSSVariable } from "uniwind";
+import { downloadAgentPcFile, isAgentPcFileUrl } from "@/lib/vortex";
 import Markdown from "./markdown";
 
 const VAR_NAMES = [
@@ -36,14 +44,22 @@ export function ChatMarkdown({ children }: { children: string }) {
 
   // Only overrides — defaults from utils.ts are merged automatically
   const markdownStyles = {
-    heading1: { fontSize: 24, color: text },
-    heading2: { fontSize: 20, lineHeight: 28, fontWeight: "bold" as const, color: text },
-    heading3: { fontSize: 18, color: text },
-    heading4: { fontSize: 16, color: text },
-    heading5: { fontSize: 14, color: text },
-    heading6: { fontSize: 12, color: text },
-    paragraph: { fontSize: baseFontSize, lineHeight: baseLineHeight, marginVertical: 8 },
-    text: { color: text, fontSize: baseFontSize, lineHeight: baseLineHeight },
+    heading1: { fontSize: 24, lineHeight: 30, fontWeight: "700" as const, color: text },
+    heading2: { fontSize: 20, lineHeight: 28, fontWeight: "700" as const, color: text },
+    heading3: { fontSize: 18, lineHeight: 26, fontWeight: "700" as const, color: text },
+    heading4: { fontSize: 16, lineHeight: 24, fontWeight: "700" as const, color: text },
+    heading5: { fontSize: 14, lineHeight: 22, fontWeight: "700" as const, color: text },
+    heading6: { fontSize: 12, lineHeight: 20, fontWeight: "700" as const, color: text },
+    paragraph: {
+      fontSize: baseFontSize,
+      lineHeight: baseLineHeight,
+      fontWeight: "500" as const,
+      marginVertical: 0,
+    },
+    strong: { color: text, fontWeight: "700" as const },
+    emphasis: { color: text, fontStyle: "italic" as const },
+    delete: { color: text, textDecorationLine: "line-through" as const },
+    text: { color: text },
     thematicBreak: { backgroundColor: border },
     blockquote: { backgroundColor: bg3, borderColor: border, paddingHorizontal: 8 },
     codeContainer: { backgroundColor: fill3, padding: 12, borderRadius: 8 },
@@ -57,26 +73,50 @@ export function ChatMarkdown({ children }: { children: string }) {
       paddingHorizontal: 4,
       fontSize: isWeb ? 12 : 15,
       color: text,
+      fontWeight: "500" as const,
       overflow: "hidden" as const,
       borderRadius: 4,
       backgroundColor: fill3,
     },
-    link: { fontSize: baseFontSize, color: link },
+    link: { fontSize: baseFontSize, fontWeight: "500" as const, color: link },
     image: { height: 200, aspectRatio: 16 / 9, backgroundColor: fill3, borderRadius: 8 },
     listBullet: { color: text2, fontVariant: ["tabular-nums" as const], marginRight: 8 },
-    table: { borderColor: border, borderRadius: 8 },
+    table: {
+      borderColor: border,
+      borderRadius: 8,
+      borderWidth: 1,
+      overflow: "hidden" as const,
+      marginVertical: 6,
+    },
     tableRow: { borderBottomColor: border },
     tableHeaderRow: { backgroundColor: bg2 },
-    tableCell: { padding: 10, borderRightColor: border },
+    tableCell: {
+      minWidth: 112,
+      padding: 10,
+      borderRightColor: border,
+    },
     tableHeaderCell: { backgroundColor: bg2 },
-    tableCellText: { color: text },
-    tableHeaderCellText: { color: text },
+    tableCellText: {
+      color: text,
+      fontSize: isWeb ? 12 : 14,
+      fontWeight: "500" as const,
+    },
+    tableHeaderCellText: { color: text, fontWeight: "700" as const },
   };
 
   return (
     <Markdown
       styles={markdownStyles}
       onLinkPress={(url) => {
+        if (isAgentPcFileUrl(url)) {
+          void downloadAgentPcFile(url).catch((error: unknown) => {
+            Alert.alert(
+              "Download failed",
+              error instanceof Error ? error.message : "The file could not be downloaded.",
+            );
+          });
+          return;
+        }
         if (process.env.EXPO_OS === "web") {
           Linking.openURL(url);
         } else {
@@ -86,6 +126,11 @@ export function ChatMarkdown({ children }: { children: string }) {
         }
       }}
       renderRules={{
+        root: ({ node, children }) => (
+          <View key={node.key} className="gap-2">
+            {children}
+          </View>
+        ),
         listItem: ({ node, styles, children, extras }) => (
           <View key={node.key} style={styles.listItem as any}>
             {extras?.customListStyleType ? (

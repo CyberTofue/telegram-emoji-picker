@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { fromMarkdown } from 'mdast-util-from-markdown';
-import { gfmTable } from 'micromark-extension-gfm-table';
-import { gfmTableFromMarkdown } from 'mdast-util-gfm-table';
+import { gfm } from 'micromark-extension-gfm';
+import { gfmFromMarkdown } from 'mdast-util-gfm';
 import ASTRenderer from './ast-renderer';
 import type { MarkdownProps } from './types';
 import { getKeyFromMarkdown, resolveReference } from './utils';
@@ -19,9 +19,9 @@ const Markdown = memo(
     extensions = [],
   }: MarkdownProps) => {
     const tree = fromMarkdown(markdown, {
-      extensions: [gfmTable()],
+      extensions: [gfm()],
       mdastExtensions: [
-        gfmTableFromMarkdown(),
+        gfmFromMarkdown(),
         resolveReference(),
         getKeyFromMarkdown(),
         ...extensions,

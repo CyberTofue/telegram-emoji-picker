@@ -19,9 +19,11 @@ export default function SettingsLayout() {
         headerBackButtonDisplayMode: GLASS ? "minimal" : "default",
         headerTintColor: appForeground,
         headerShadowVisible: false,
-        headerStyle: {
-          backgroundColor: appBackground,
-        },
+        headerStyle: GLASS
+          ? undefined
+          : {
+              backgroundColor: appBackground,
+            },
       }}
     >
       <Stack.Screen
@@ -32,7 +34,13 @@ export default function SettingsLayout() {
         }}
       >
         <Stack.Toolbar placement="left">
-          <Stack.Toolbar.Button icon="xmark" onPress={() => router.back()} />
+          <Stack.Toolbar.Button
+            icon="xmark"
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace("/");
+            }}
+          />
         </Stack.Toolbar>
         <Stack.Toolbar placement="right">
           <Stack.Toolbar.Menu icon="info.circle">
@@ -66,6 +74,12 @@ export default function SettingsLayout() {
         name="capabilities"
         options={{
           title: "Capabilities",
+        }}
+      />
+      <Stack.Screen
+        name="vortex-diagnostics"
+        options={{
+          title: "Diagnostics",
         }}
       />
     </Stack>

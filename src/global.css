@@ -5,6 +5,12 @@
 @import "uniwind";
 @import "./sf.css";
 
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+  }
+}
 
 /* ─── Design Tokens ─── */
 
@@ -14,7 +20,7 @@
     --app-background: oklch(0.985 0 0);
     --app-foreground: oklch(0.12 0 0);
     --app-card: oklch(1 0 0);
-    --app-user-bubble: oklch(0.95 0.003 100);
+    --app-user-bubble: oklch(1 0 0);
     --app-muted: oklch(0.955 0 0);
     --app-muted-foreground: oklch(0.55 0 0);
     --app-border: oklch(0.88 0 0);
@@ -28,20 +34,20 @@
   }
 
   @variant dark {
-    --app-background: oklch(0.195 0 0);
-    --app-foreground: oklch(0.94 0 0);
-    --app-card: oklch(0.225 0 0);
-    --app-user-bubble: oklch(0.14 0 0);
-    --app-muted: oklch(0.27 0 0);
-    --app-muted-foreground: oklch(0.6 0 0);
-    --app-border: oklch(0.32 0 0);
-    --app-secondary: oklch(0.25 0 0);
-    --app-accent: oklch(0.28 0 0);
-    --app-sidebar: oklch(0.175 0 0);
-    --app-shadow-card: 0 1px 3px oklch(0 0 0 / 0.2), 0 1px 2px oklch(0 0 0 / 0.15);
-    --app-shadow-float: 0 4px 16px oklch(0 0 0 / 0.3), 0 1px 4px oklch(0 0 0 / 0.2);
-    --app-shadow-composer: 0 2px 8px oklch(0 0 0 / 0.2), 0 0 0 1px oklch(0 0 0 / 0.1);
-    --app-shadow-composer-focus: 0 4px 16px oklch(0 0 0 / 0.3), 0 0 0 1px oklch(0 0 0 / 0.15);
+    --app-background: oklch(0 0 0);
+    --app-foreground: oklch(0.96 0 0);
+    --app-card: oklch(0.26 0 0);
+    --app-user-bubble: oklch(1 0 0);
+    --app-muted: oklch(0.24 0 0);
+    --app-muted-foreground: oklch(0.62 0 0);
+    --app-border: oklch(0.3 0 0);
+    --app-secondary: oklch(0.22 0 0);
+    --app-accent: oklch(0.26 0 0);
+    --app-sidebar: oklch(0.1 0 0);
+    --app-shadow-card: 0 1px 3px oklch(0 0 0 / 0.5), 0 1px 2px oklch(0 0 0 / 0.4);
+    --app-shadow-float: 0 4px 16px oklch(0 0 0 / 0.55), 0 1px 4px oklch(0 0 0 / 0.4);
+    --app-shadow-composer: 0 2px 8px oklch(0 0 0 / 0.5), 0 0 0 1px oklch(0 0 0 / 0.4);
+    --app-shadow-composer-focus: 0 4px 16px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(0 0 0 / 0.5);
   }
 }
 
@@ -115,4 +121,30 @@
     --font-sans: system-ui;
     --font-rounded: ui-rounded;
   }
+}
+
+/* The app is black everywhere, including the page behind rounded surfaces on web. */
+html,
+body {
+  background-color: #000000;
+}
+
+#chat-sidebar-scroll,
+#chat-sidebar-scroll * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+#chat-sidebar-scroll::-webkit-scrollbar,
+#chat-sidebar-scroll *::-webkit-scrollbar {
+  display: none;
+}
+
+.prompt-input-textarea {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.prompt-input-textarea::-webkit-scrollbar {
+  display: none;
 }

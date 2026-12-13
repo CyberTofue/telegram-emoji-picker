@@ -101,7 +101,14 @@ export default class ASTRenderer {
           const renderedChild = this.renderNode(
             listItemNode,
             [node, ...parentStack],
-            { listStyleType, index: i, ordered, start, customListStyleType }
+            {
+              listStyleType,
+              index: i,
+              ordered,
+              start,
+              customListStyleType,
+              checked: listItemNode.checked,
+            }
           );
 
           children.push(renderedChild);
@@ -116,6 +123,7 @@ export default class ASTRenderer {
               this.renderNode(rowNode, [node, ...parentStack], {
                 isHeader: i === 0,
                 rowIndex: i,
+                align: tableNode.align,
               })
             );
           }

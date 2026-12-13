@@ -1,22 +1,27 @@
 {
   "expo": {
-    "name": "chat",
+    "name": "Vortex",
     "slug": "chat",
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "chat",
-    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#000000",
+    "userInterfaceStyle": "dark",
     "ios": {
+      "backgroundColor": "#000000",
       "infoPlist": {
         "UIViewControllerBasedStatusBarAppearance": true,
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
+      "backgroundColor": "#000000",
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server"
+      "output": "server",
+      "backgroundColor": "#000000"
     },
     "plugins": [
       "expo-router",
@@ -26,7 +31,7 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#000000",
           "dark": {
             "backgroundColor": "#000000"
           }
@@ -37,7 +42,9 @@
       "expo-image",
       "expo-web-browser",
       "expo-system-ui",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-sharing",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true,

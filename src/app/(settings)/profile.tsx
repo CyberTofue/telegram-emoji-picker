@@ -22,7 +22,7 @@ export default function ProfileScreen() {
       <TextInput
         value={fullName}
         onChangeText={setFullName}
-        className="bg-muted rounded-xl px-4 py-3 text-[17px] text-foreground border-continuous"
+        className="bg-muted rounded-xl px-4 py-3 text-[17px] font-medium text-foreground border-continuous"
         placeholderTextColor="#999"
       />
 
@@ -33,7 +33,7 @@ export default function ProfileScreen() {
       <TextInput
         value={nickname}
         onChangeText={setNickname}
-        className="bg-muted rounded-xl px-4 py-3 text-[17px] text-foreground border-continuous"
+        className="bg-muted rounded-xl px-4 py-3 text-[17px] font-medium text-foreground border-continuous"
         placeholderTextColor="#999"
       />
 
@@ -57,12 +57,12 @@ export default function ProfileScreen() {
         value={preferences}
         onChangeText={setPreferences}
         multiline
-        className="bg-muted rounded-xl px-4 py-3 text-[15px] text-foreground leading-relaxed min-h-[140px] border-continuous"
+        className="bg-muted rounded-xl px-4 py-3 text-[15px] font-medium text-foreground leading-relaxed min-h-[140px] border-continuous"
         style={{ textAlignVertical: "top" }}
         placeholderTextColor="#999"
       />
-      <Text className="text-[13px] text-muted-foreground mt-2 leading-relaxed">
-        Your preferences will apply to all conversations, within Agent's
+      <Text className="text-[13px] font-medium text-muted-foreground mt-2 leading-relaxed">
+        Your preferences will apply to all conversations, within Agent&apos;s
         guidelines.
       </Text>
 
@@ -80,7 +80,7 @@ export default function ProfileScreen() {
 
       {/* Delete Account */}
       <Pressable className="flex-row items-center gap-2 active:opacity-60">
-        <Text className="text-[17px] text-red-500">Delete account</Text>
+        <Text className="text-[17px] font-semibold text-red-500">Delete account</Text>
       </Pressable>
     </ScrollView>
   );

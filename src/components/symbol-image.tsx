@@ -1,3 +1,4 @@
+import { Icon as StyledIcon } from "@/components/icon";
 import { Image as ExpoImage, ImageProps, type ImageStyle } from "expo-image";
 import {
   ArrowUp,
@@ -55,6 +56,15 @@ export function SymbolImage({
     );
   }
 
-  const Icon = LUCIDE_FALLBACKS[name] ?? HelpCircle;
-  return <Icon size={size} color={tintColor} style={style as any} />;
+  const FallbackIcon = LUCIDE_FALLBACKS[name] ?? HelpCircle;
+  if (tintColor) {
+    return <FallbackIcon size={size} color={tintColor} style={style as any} />;
+  }
+  return (
+    <StyledIcon
+      icon={FallbackIcon}
+      style={[{ width: size, height: size }, style]}
+      className={className}
+    />
+  );
 }

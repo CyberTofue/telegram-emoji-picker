@@ -1,4 +1,4 @@
-import type { Node, Parent } from "mdast";
+import type { Definition, Node, Parent, Root, RootContent } from "mdast";
 import type { Extension } from "mdast-util-from-markdown";
 import {
   Platform,
@@ -106,13 +106,14 @@ const defaultStyles: StyleMap = {
     overflow: "hidden",
   },
   list: {
-    flex: 1,
+    marginVertical: 6,
   },
   listItem: {
     flexDirection: "row",
-    alignItems: "baseline",
+    alignItems: "flex-start",
     justifyContent: "flex-start",
     gap: 8,
+    paddingVertical: 2,
   },
   listBullet: {
     fontSize: 16,
@@ -220,22 +221,21 @@ export function getMergedStyles(
   return StyleSheet.create(output);
 }
 
-// Generate unique keys for nodes based on position
-function getKey(node: Node): string {
+// Generate unique keys for nodes based on tree path and position
+function getKey(node: Node, path: string): string {
   const { start, end } = node.position ?? {};
   if (start && end) {
-    return `${node.type}-${start.line}:${start.column}-${end.line}:${end.column}`;
+    return `${node.type}-${path}-${start.line}:${start.column}-${end.line}:${end.column}`;
   }
-  return `${node.type}-${Math.random().toString(16).slice(2, 8)}`;
+  return `${node.type}-${path}`;
 }
 
-function addKeysRecursively(node: Node): void {
-  if (node.position) {
-    node.key = getKey(node);
-  }
+function addKeysRecursively(node: Node, path = "0"): void {
+  node.key = getKey(node, path);
   if ("children" in node && Array.isArray((node as Parent).children)) {
-    for (const child of (node as Parent).children) {
-      addKeysRecursively(child);
+    const children = (node as Parent).children;
+    for (let i = 0; i < children.length; i++) {
+      addKeysRecursively(children[i], `${path}.${i}`);
     }
   }
 }
@@ -251,7 +251,6 @@ export function getKeyFromMarkdown(): Extension {
 }
 
 // Resolve link and image references
-import type { Definition, Root, RootContent } from "mdast";
 
 function normalizeIdentifier(id: string): string {
   return id.trim().toLowerCase();

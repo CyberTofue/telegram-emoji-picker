@@ -1,31 +1,69 @@
 import { ChatMarkdown } from "@/components/markdown";
+import { useActiveAgentTheme } from "@/lib/use-active-agent-theme";
 import type { ReactNode } from "react";
 import { Text } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  ReduceMotion,
+  withSpring,
+  withTiming,
+  type EntryAnimationsValues,
+} from "react-native-reanimated";
+
+function messageEntering(_values: EntryAnimationsValues) {
+  "worklet";
+  return {
+    initialValues: {
+      opacity: 0,
+      transform: [{ translateY: 10 }],
+    },
+    animations: {
+      opacity: withTiming(1, {
+        duration: 200,
+        easing: Easing.out(Easing.cubic),
+        reduceMotion: ReduceMotion.System,
+      }),
+      transform: [
+        {
+          translateY: withSpring(0, {
+            duration: 320,
+            dampingRatio: 1,
+            reduceMotion: ReduceMotion.System,
+          }),
+        },
+      ],
+    },
+  };
+}
 
 /**
  * Wrapper for a single chat message. Styles automatically based on the sender
- * role – user messages render as right-aligned blue bubbles, assistant messages
- * render full-width.
+ * role – both user and assistant messages render as bounded, left/right aligned
+ * bubbles.
  */
 export function Message({
   from,
   children,
+  isStreaming = false,
 }: {
   from: "user" | "assistant";
   children: ReactNode;
+  isStreaming?: boolean;
 }) {
+  const agentTheme = useActiveAgentTheme();
+
   if (from === "user") {
     return (
       <Animated.View
-        entering={FadeIn.duration(200)}
-        exiting={FadeOut.duration(150)}
-        className="max-w-[80%] self-end rounded-2xl bg-user-bubble p-3 mb-2 border-continuous"
+        entering={messageEntering}
+        className="min-w-0 max-w-[80%] self-end overflow-hidden rounded-3xl px-3 py-2 mb-2 border-continuous"
+        style={{ backgroundColor: agentTheme.color }}
       >
         {typeof children === "string" ? (
           <Text
             selectable
-            className="text-base leading-5.5 text-foreground"
+            className="text-base font-medium leading-5.5"
+            style={{ color: agentTheme.foregroundColor }}
           >
             {children}
           </Text>
@@ -38,9 +76,12 @@ export function Message({
 
   return (
     <Animated.View
-      entering={FadeIn.duration(200)}
-      exiting={FadeOut.duration(150)}
-      className="mb-2"
+      entering={messageEntering}
+      className={
+        isStreaming
+          ? "min-w-0 max-w-[80%] self-start mb-2"
+          : "min-w-0 max-w-[80%] self-start overflow-hidden rounded-3xl bg-secondary px-3 py-2 mb-2 border-continuous"
+      }
     >
       {children}
     </Animated.View>
@@ -52,5 +93,5 @@ export function Message({
  * with appropriate defaults.
  */
 export function MessageResponse({ children }: { children: string }) {
-  return <ChatMarkdown>{children || "..."}</ChatMarkdown>;
+  return <ChatMarkdown>{children}</ChatMarkdown>;
 }

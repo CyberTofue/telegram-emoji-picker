@@ -1,7 +1,6 @@
 import {
   ChatProvider,
   Conversation,
-  ConversationEmptyState,
   ConversationScrollButton,
   Message,
   MessageResponse,
@@ -16,13 +15,24 @@ import {
 } from "@/components/chat";
 import { Icon } from "@/components/icon";
 import { MainHeader } from "@/components/main-header";
-import { useChat } from "@ai-sdk/react";
+import { useVortexChat } from "@/lib/use-vortex-chat";
+import { useConversations } from "@/lib/conversations-store";
+import { useAgents } from "@/lib/agents-store";
+import { formatConversationDateLabels } from "@/lib/conversation-date";
+import { generateConversationTitle, VORTEX_CONFIGURED } from "@/lib/vortex";
 import * as Haptics from "expo-haptics";
-import { Link } from "expo-router";
+import { useRouter } from "expo-router";
 import { Plus } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Text, View } from "react-native";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 const USE_MOCK = process.env.EXPO_PUBLIC_MOCK_AI === "1";
+
+let mockMessageCounter = 0;
+function nextMockMessageId() {
+  mockMessageCounter += 1;
+  return `mock-${Date.now().toString(36)}-${mockMessageCounter}`;
+}
 
 // Throttle interval for streaming UI updates (~30fps)
 const STREAMING_THROTTLE_MS = 32;
@@ -33,6 +43,18 @@ const MOCK_RESPONSES = [
   "Interesting! Here's a quick overview:\n\n> The best code is the code you don't have to write.\n\nThat said, when you *do* need to write code, keep these principles in mind:\n\n- **Readability** over cleverness\n- **Composition** over inheritance\n- **Explicit** over implicit\n\nLet me know if you want me to dive deeper into any of these!",
   "Sure thing! Here's a concise answer:\n\nThe approach I'd recommend is to use a **streaming architecture** where data flows through the system in real-time. This gives you:\n\n- Lower latency\n- Better resource utilization\n- Simpler error handling\n\n```python\nasync for chunk in stream:\n    process(chunk)\n```\n\nWant me to elaborate on any part?",
 ];
+
+type MockSession = {
+  messages: ChatMessage[];
+  input: string;
+  isGenerating: boolean;
+};
+
+const EMPTY_MOCK_SESSION: MockSession = {
+  messages: [],
+  input: "",
+  isGenerating: false,
+};
 
 async function mockStreamResponse(
   text: string,
@@ -47,189 +69,235 @@ async function mockStreamResponse(
   }
 }
 
-/** Extract text content from a UIMessage's parts array. */
-function getTextFromParts(
-  parts: Array<{ type: string; text?: string }>,
-): string {
-  return parts
-    .filter((p) => p.type === "text" && p.text)
-    .map((p) => p.text)
-    .join("");
+function ChatLoadError({ error }: { error: Error }) {
+  return (
+    <View className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3">
+      <Text className="text-sm text-red-500">{error.message}</Text>
+    </View>
+  );
 }
 
-function useAIChat() {
-  const [input, setInput] = useState("");
-  const streamingStore = useMemo(() => createStreamingStore(), []);
-  const prevStreamingTextRef = useRef("");
-
-  const {
-    messages: uiMessages,
-    sendMessage,
-    status,
-    error,
-  } = useChat();
-
-  const isStreaming = status === "streaming";
-
-  // Map UIMessages to ChatMessages
-  const messages: ChatMessage[] = useMemo(() => {
-    return uiMessages.map((m) => ({
-      id: m.id,
-      role: m.role as "user" | "assistant",
-      content:
-        isStreaming &&
-        m.role === "assistant" &&
-        m === uiMessages[uiMessages.length - 1]
-          ? "" // Signal streaming — content comes from store
-          : getTextFromParts(m.parts as Array<{ type: string; text?: string }>),
-    }));
-  }, [uiMessages, isStreaming]);
-
-  // Sync streaming text to the store
-  useEffect(() => {
-    if (!isStreaming) {
-      if (prevStreamingTextRef.current) {
-        prevStreamingTextRef.current = "";
-        streamingStore.set("");
-      }
-      return;
-    }
-    const lastMessage = uiMessages[uiMessages.length - 1];
-    if (lastMessage?.role === "assistant") {
-      const text = getTextFromParts(
-        lastMessage.parts as Array<{ type: string; text?: string }>,
-      );
-      if (text !== prevStreamingTextRef.current) {
-        prevStreamingTextRef.current = text;
-        streamingStore.set(text);
-      }
-    }
-  }, [uiMessages, isStreaming, streamingStore]);
-
-  const onSend = useCallback(() => {
-    if (!input.trim() || isStreaming) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    sendMessage({ text: input });
-    setInput("");
-  }, [input, isStreaming, sendMessage]);
-
-  return {
-    messages,
-    input,
-    setInput,
-    isGenerating: isStreaming,
-    onSend,
-    streamingStore,
-    error: error ?? null,
-  };
-}
-
-function useMockChat() {
-  const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const streamingStore = useMemo(() => createStreamingStore(), []);
-  const streamingRef = useRef("");
-  const throttleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+function useMockChat({
+  conversationId,
+  agentId,
+  onUserMessage,
+}: {
+  conversationId: number | null;
+  agentId?: number;
+  onUserMessage: (prompt: string) => void;
+}) {
+  const [sessions, setSessions] = useState<Record<string, MockSession>>({});
+  const conversationKey = `${agentId ?? "none"}:${conversationId ?? "none"}`;
+  const session = sessions[conversationKey] ?? EMPTY_MOCK_SESSION;
+  const streamingStore = useMemo(
+    () => createStreamingStore(conversationKey),
+    [conversationKey],
+  );
   const mockIndexRef = useRef(0);
 
-  const handleSend = useCallback(async () => {
-    if (!input.trim() || isGenerating) return;
+  const setInput = useCallback(
+    (input: string) => {
+      setSessions((current) => ({
+        ...current,
+        [conversationKey]: {
+          ...(current[conversationKey] ?? EMPTY_MOCK_SESSION),
+          input,
+        },
+      }));
+    },
+    [conversationKey],
+  );
 
+  const handleSend = useCallback(() => {
+    const text = session.input.trim();
+    if (!text || session.isGenerating || conversationId == null) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     const userMessage: ChatMessage = {
-      id: Date.now().toString(),
+      id: nextMockMessageId(),
       role: "user",
-      content: input.trim(),
+      content: text,
+      createdAt: Date.now(),
     };
 
     const assistantMessage: ChatMessage = {
-      id: (Date.now() + 1).toString(),
+      id: nextMockMessageId(),
       role: "assistant",
       content: "",
+      createdAt: Date.now(),
     };
 
-    const newMessages = [...messages, userMessage, assistantMessage];
-    setMessages(newMessages);
-    setInput("");
-    setIsGenerating(true);
+    setSessions((current) => {
+      const currentSession =
+        current[conversationKey] ?? EMPTY_MOCK_SESSION;
+      return {
+        ...current,
+        [conversationKey]: {
+          messages: [
+            ...currentSession.messages,
+            userMessage,
+            assistantMessage,
+          ],
+          input: "",
+          isGenerating: true,
+        },
+      };
+    });
+    onUserMessage(text);
 
-    streamingRef.current = "";
     streamingStore.set("");
 
-    try {
-      const mockText =
-        MOCK_RESPONSES[mockIndexRef.current % MOCK_RESPONSES.length];
-      mockIndexRef.current++;
+    let response = "";
+    let throttle: ReturnType<typeof setTimeout> | null = null;
+    const mockText =
+      MOCK_RESPONSES[mockIndexRef.current % MOCK_RESPONSES.length];
+    mockIndexRef.current++;
 
-      await mockStreamResponse(mockText, (token) => {
-        streamingRef.current += token;
-        if (!throttleRef.current) {
-          throttleRef.current = setTimeout(() => {
-            streamingStore.set(streamingRef.current);
-            throttleRef.current = null;
-          }, STREAMING_THROTTLE_MS);
-        }
-      });
-    } catch (err) {
-      console.error("Generation error:", err);
-      streamingRef.current = "Error generating response";
-    } finally {
-      if (throttleRef.current) {
-        clearTimeout(throttleRef.current);
-        throttleRef.current = null;
+    void mockStreamResponse(mockText, (token) => {
+      response += token;
+      if (throttle == null) {
+        throttle = setTimeout(() => {
+          streamingStore.set(response);
+          throttle = null;
+        }, STREAMING_THROTTLE_MS);
       }
-      const finalContent = streamingRef.current;
-      setMessages((prev) => {
-        const updated = [...prev];
-        const lastIdx = updated.length - 1;
-        updated[lastIdx] = {
-          ...updated[lastIdx],
-          content: finalContent,
-        };
-        return updated;
+    })
+      .catch((caught: unknown) => {
+        console.error("Generation error:", caught);
+        response = "Error generating response";
+      })
+      .finally(() => {
+        if (throttle != null) clearTimeout(throttle);
+        streamingStore.set("");
+        setSessions((current) => {
+          const currentSession =
+            current[conversationKey] ?? EMPTY_MOCK_SESSION;
+          return {
+            ...current,
+            [conversationKey]: {
+              ...currentSession,
+              messages: currentSession.messages.map((message) =>
+                message.id === assistantMessage.id
+                  ? { ...message, content: response, createdAt: Date.now() }
+                  : message,
+              ),
+              isGenerating: false,
+            },
+          };
+        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       });
-      streamingRef.current = "";
-      streamingStore.set("");
-      setIsGenerating(false);
-
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }
-  }, [input, isGenerating, messages, streamingStore]);
+  }, [
+    conversationId,
+    conversationKey,
+    onUserMessage,
+    session,
+    streamingStore,
+  ]);
 
   return {
-    messages,
-    input,
+    messages: session.messages,
+    input: session.input,
     setInput,
-    isGenerating,
+    isGenerating: session.isGenerating,
     onSend: handleSend,
     streamingStore,
   };
 }
 
 export default function ChatScreen() {
-  const chat = USE_MOCK ? useMockChat() : useAIChat();
-  const { messages, isGenerating, streamingStore } = chat;
+  const router = useRouter();
+  const { agents, activeAgentId } = useAgents();
+  const {
+    activeId,
+    conversations,
+    touchConversation,
+    setGeneratedTitle,
+  } = useConversations();
+  const activeConversation = conversations.find(
+    (conversation) => conversation.id === activeId,
+  );
+  const activeAgent = agents.find(
+    (agent) => agent.id === activeConversation?.agentId,
+  );
+  const onUserMessage = useCallback(
+    (prompt: string) => {
+      if (activeId == null) return;
+      const conversationId = activeId;
+      touchConversation(conversationId, USE_MOCK ? prompt : undefined);
+      if (USE_MOCK || !VORTEX_CONFIGURED) return;
+      void generateConversationTitle(prompt, activeConversation?.agentId)
+        .then((title) => setGeneratedTitle(conversationId, title))
+        .catch((caught) =>
+          console.error("Failed to generate conversation title", caught),
+        );
+    },
+    [
+      activeId,
+      activeConversation?.agentId,
+      setGeneratedTitle,
+      touchConversation,
+    ],
+  );
+  // Both sources are hook-based, so they are always called in the same order; only one is used.
+  const mockChat = useMockChat({
+    conversationId: activeId,
+    agentId: activeConversation?.agentId,
+    onUserMessage,
+  });
+  const vortexChat = useVortexChat({
+    conversationId: activeId,
+    agentId: activeConversation?.agentId,
+    agentName: activeAgent?.name ?? "Vortex",
+    isMainAgent: activeAgent?.is_main ?? true,
+    enabled:
+      !USE_MOCK &&
+      activeAgentId != null &&
+      activeConversation?.agentId === activeAgentId,
+    onUserMessage,
+  });
+  const chat = USE_MOCK ? mockChat : vortexChat;
+  const { isGenerating, streamingStore } = chat;
+  const loadError = USE_MOCK ? null : vortexChat.error;
+  const dateLabels = useMemo(
+    () =>
+      formatConversationDateLabels(
+        chat.messages.map((message) => message.createdAt),
+      ),
+    [chat.messages],
+  );
 
   const renderMessage = useCallback(
-    ({ item }: { item: ChatMessage }) => {
-      if (item.role === "user") {
-        return <Message from="user">{item.content}</Message>;
-      }
+    ({ item, index }: { item: ChatMessage; index: number }) => {
+      const dateLabel = dateLabels[index];
 
-      const isStreaming = isGenerating && item.content === "";
       return (
-        <Message from="assistant">
-          {isStreaming ? (
-            <StreamingMessage store={streamingStore} />
+        <View>
+          {dateLabel ? (
+            <View className="mb-2 self-center">
+              <Text className="text-[11px] font-medium text-muted-foreground">
+                {dateLabel}
+              </Text>
+            </View>
+          ) : null}
+          {item.role === "user" ? (
+            <Message from="user">{item.content}</Message>
           ) : (
-            <MessageResponse>{item.content}</MessageResponse>
+            <Message
+              from="assistant"
+              isStreaming={isGenerating && item.content === ""}
+            >
+              {isGenerating && item.content === "" ? (
+                <StreamingMessage store={streamingStore} />
+              ) : (
+                <MessageResponse>{item.content}</MessageResponse>
+              )}
+            </Message>
           )}
-        </Message>
+        </View>
       );
     },
-    [isGenerating, streamingStore],
+    [dateLabels, isGenerating, streamingStore],
   );
 
   return (
@@ -237,28 +305,24 @@ export default function ChatScreen() {
       <ChatProvider value={chat}>
         <Conversation
           renderMessage={renderMessage}
-          emptyState={
-            <ConversationEmptyState
-              title="Chat"
-              description="Send a message to get started"
-            />
-          }
+          emptyState={loadError ? <ChatLoadError error={loadError} /> : undefined}
         >
           <ConversationScrollButton />
           <PromptInput>
-            <Link href="/attachments" asChild>
-              <PromptInputAction>
+            <PromptInputBody>
+              <PromptInputAction
+                onPress={() => router.navigate("/attachments")}
+                accessibilityLabel="Add attachment"
+              >
                 <Icon icon={Plus} className="w-5 h-5 text-muted-foreground" />
               </PromptInputAction>
-            </Link>
-            <PromptInputBody>
               <PromptInputTextarea />
               <PromptInputSubmit />
             </PromptInputBody>
           </PromptInput>
         </Conversation>
       </ChatProvider>
-      <MainHeader />
+      <MainHeader agentId={activeConversation?.agentId ?? null} />
     </>
   );
 }

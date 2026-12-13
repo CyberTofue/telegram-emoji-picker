@@ -12,12 +12,14 @@ import { StatusBar } from "expo-status-bar";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { ModelProvider } from "@/components/model-context";
+import { ConversationsProvider } from "@/lib/conversations-store";
+import { AgentsProvider } from "@/lib/agents-store";
+import { NotificationResponseRouter } from "@/lib/notification-response-router";
+import { NotificationPermissionBootstrap } from "@/lib/notification-permission-bootstrap";
 import {
   DarkTheme,
-  DefaultTheme,
   ThemeProvider as RNTheme,
 } from "expo-router/react-navigation";
-import { useColorScheme } from "react-native";
 import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind, useCSSVariable } from "uniwind";
 
@@ -49,10 +51,20 @@ const MORE_MODELS = [
 
 const ALL_MODELS = [...MODELS, ...MORE_MODELS];
 
+// The app is dark only. Sheets take their surface from `card`, so it is the same grey as buttons.
+const BLACK_THEME = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: "#000000",
+    card: "#2C2C2E",
+    border: "rgba(255,255,255,0.08)",
+  },
+};
+
 function ThemeProvider(props: { children: React.ReactNode }) {
-  const colorScheme = useColorScheme();
   return (
-    <RNTheme value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+    <RNTheme value={BLACK_THEME}>
       <SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
         {props.children}
       </SafeAreaListener>
@@ -69,11 +81,15 @@ export default function RootLayout() {
     <ThemeProvider>
       <KeyboardProvider>
         <ModelProvider models={ALL_MODELS}>
-          <DrawerProvider>
-            <RootDrawer />
-          </DrawerProvider>
+          <ConversationsProvider>
+            <AgentsProvider>
+              <DrawerProvider>
+                <RootDrawer />
+              </DrawerProvider>
+            </AgentsProvider>
+          </ConversationsProvider>
         </ModelProvider>
-        {process.env.EXPO_OS !== "ios" && <StatusBar style="auto" />}
+        {process.env.EXPO_OS !== "ios" && <StatusBar style="light" />}
       </KeyboardProvider>
     </ThemeProvider>
   );
@@ -86,24 +102,25 @@ function RootDrawer() {
   useSystemBackgroundColor();
 
   return (
-    <DrawerLayout
-      open={isOpen}
-      onOpen={openDrawer}
-      onClose={closeDrawer}
-      drawerContent={
-        <DrawerContent
-          onNavigate={(path) => {
-            closeDrawer();
-            router.replace(path, { withAnchor: true });
-          }}
-          onOpenModal={(path) => {
-            router.navigate(path);
-          }}
-        />
-      }
-    >
-      <StackLayout />
-    </DrawerLayout>
+    <>
+      <NotificationResponseRouter />
+      <NotificationPermissionBootstrap />
+      <DrawerLayout
+        open={isOpen}
+        onOpen={openDrawer}
+        onClose={closeDrawer}
+        drawerContent={
+          <DrawerContent
+            onNavigate={(path) => {
+              closeDrawer();
+              router.replace(path, { withAnchor: true });
+            }}
+          />
+        }
+      >
+        <StackLayout />
+      </DrawerLayout>
+    </>
   );
 }
 
@@ -114,6 +131,7 @@ function StackLayout() {
   return (
     <Stack
       screenOptions={{
+        contentStyle: { backgroundColor: "#000000" },
         headerTransparent: GLASS,
         headerBackButtonDisplayMode: GLASS ? "minimal" : "default",
         headerTintColor: appForeground,
@@ -129,8 +147,10 @@ function StackLayout() {
         name="index"
         dangerouslySingular
         options={{
-          title: "Chat",
-          animation: "none",
+          title: "Vortex",
+          headerShown: false,
+          animation: "fade",
+          animationDuration: 220,
           gestureEnabled: false,
         }}
       />
@@ -139,7 +159,8 @@ function StackLayout() {
         name="chats"
         options={{
           title: "Chats",
-          animation: "none",
+          animation: "fade",
+          animationDuration: 220,
           headerLargeTitleShadowVisible: false,
           gestureEnabled: false,
         }}
@@ -152,10 +173,28 @@ function StackLayout() {
           presentation: "formSheet",
           sheetAllowedDetents: [0.55],
           // following https://m3.material.io/components/bottom-sheets/specs
-          sheetCornerRadius: IS_ANDROID ? 28 : undefined,
+          sheetCornerRadius: 28,
           sheetGrabberVisible: true,
           headerTransparent: GLASS,
           headerLargeTitleShadowVisible: false,
+          headerStyle: IS_ANDROID ? { backgroundColor: "#2C2C2E" } : undefined,
+          contentStyle: { backgroundColor: "#2C2C2E" },
+        }}
+      />
+
+      <Stack.Screen
+        name="agent-screen"
+        options={{
+          title: "Agent screen",
+          presentation: "formSheet",
+          sheetAllowedDetents: [0.85],
+          sheetCornerRadius: 28,
+          sheetGrabberVisible: true,
+          headerTransparent: GLASS,
+          headerTitleAlign: "center",
+          headerLargeTitleShadowVisible: false,
+          headerStyle: IS_ANDROID ? { backgroundColor: "#2C2C2E" } : undefined,
+          contentStyle: { backgroundColor: "#2C2C2E" },
         }}
       />
 
@@ -163,12 +202,12 @@ function StackLayout() {
         name="model-picker"
         options={{
           title: "Model",
+          headerShown: false,
           presentation: "formSheet",
           sheetAllowedDetents: "fitToContents",
-          sheetCornerRadius: IS_ANDROID ? 28 : undefined,
+          sheetCornerRadius: 28,
           sheetGrabberVisible: true,
-          headerTransparent: GLASS,
-          headerLargeTitleShadowVisible: false,
+          contentStyle: { backgroundColor: "#2C2C2E" },
         }}
       />
 

@@ -1,8 +1,13 @@
 import { Icon } from "@/components/icon";
 import { Link } from "expo-router";
+import {
+  getAgentReplyNotificationsEnabled,
+  setAgentReplyNotificationsEnabled,
+} from "@/lib/notification-preferences";
 import type { LucideIcon } from "lucide-react-native";
 import {
   Bell,
+  Bug,
   ChevronRight,
   CircleDollarSign,
   CircleUser,
@@ -17,11 +22,54 @@ import {
   Users,
   Vibrate,
 } from "lucide-react-native";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 
 export default function SettingsScreen() {
   const [hapticFeedback, setHapticFeedback] = useState(true);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [notificationsReady, setNotificationsReady] = useState(false);
+  const [notificationsBusy, setNotificationsBusy] = useState(false);
+  const [notificationError, setNotificationError] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void getAgentReplyNotificationsEnabled()
+      .then((enabled) => {
+        if (!cancelled) setNotificationsEnabled(enabled);
+      })
+      .catch((error: unknown) => {
+        console.error("Could not load notification preferences.", error);
+        if (!cancelled) {
+          setNotificationError("Could not load notification preferences.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setNotificationsReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const onNotificationsChange = useCallback(async (enabled: boolean) => {
+    setNotificationsBusy(true);
+    setNotificationError(null);
+    try {
+      await setAgentReplyNotificationsEnabled(enabled);
+      setNotificationsEnabled(enabled);
+    } catch (error) {
+      setNotificationError(
+        error instanceof Error
+          ? error.message
+          : "Could not update notification preferences.",
+      );
+    } finally {
+      setNotificationsBusy(false);
+    }
+  }, []);
 
   return (
     <ScrollView
@@ -33,7 +81,7 @@ export default function SettingsScreen() {
       <View className="mx-5 mt-4 mb-5 bg-muted rounded-xl px-4 py-3 border-continuous">
         <Text
           selectable
-          className="text-[15px] text-foreground"
+          className="text-[15px] font-medium text-foreground"
         >
           developer@expo.dev
         </Text>
@@ -64,9 +112,30 @@ export default function SettingsScreen() {
       {/* Preferences */}
       <SettingsRow icon={SunMoon} label="Appearance" detail="System" />
       <SettingsRow icon={Globe} label="Speech language" detail="EN" />
-      <SettingsRow icon={Bell} label="Notifications" />
+      <SettingsToggleRow
+        icon={Bell}
+        label="Agent reply notifications"
+        value={notificationsEnabled}
+        disabled={!notificationsReady || notificationsBusy}
+        onValueChange={(enabled) => void onNotificationsChange(enabled)}
+      />
+      {notificationError ? (
+        <Text className="px-5 pb-3 text-sm text-red-500">
+          {notificationError}
+        </Text>
+      ) : null}
       <SettingsRow icon={ShieldCheck} label="Privacy" />
       <SettingsRow icon={Link2} label="Shared links" />
+      {__DEV__ ? (
+        <>
+          <SectionDivider />
+          <SettingsRow
+            icon={Bug}
+            label="Diagnostics"
+            href="/(settings)/vortex-diagnostics"
+          />
+        </>
+      ) : null}
 
       <SectionDivider />
 
@@ -86,7 +155,7 @@ export default function SettingsScreen() {
           icon={LogOut}
           className="w-5 h-5 text-foreground"
         />
-        <Text className="text-[17px] text-foreground">
+        <Text className="text-[17px] font-medium text-foreground">
           Log out
         </Text>
       </Pressable>
@@ -115,11 +184,11 @@ function SettingsRow({
         icon={icon}
         className="w-5 h-5 text-foreground"
       />
-      <Text className="flex-1 text-[17px] text-foreground">
+      <Text className="flex-1 text-[17px] font-medium text-foreground">
         {label}
       </Text>
       {detail && (
-        <Text className="text-[15px] text-muted-foreground">
+        <Text className="text-[15px] font-medium text-muted-foreground">
           {detail}
         </Text>
       )}
@@ -146,11 +215,13 @@ function SettingsToggleRow({
   label,
   value,
   onValueChange,
+  disabled = false,
 }: {
   icon: LucideIcon;
   label: string;
   value: boolean;
   onValueChange: (v: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
     <View className="flex-row items-center px-5 py-3 gap-4">
@@ -158,10 +229,14 @@ function SettingsToggleRow({
         icon={icon}
         className="w-5 h-5 text-foreground"
       />
-      <Text className="flex-1 text-[17px] text-foreground">
+      <Text className="flex-1 text-[17px] font-medium text-foreground">
         {label}
       </Text>
-      <Switch value={value} onValueChange={onValueChange} />
+      <Switch
+        value={value}
+        onValueChange={onValueChange}
+        disabled={disabled}
+      />
     </View>
   );
 }

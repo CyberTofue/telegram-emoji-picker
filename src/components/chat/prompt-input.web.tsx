@@ -91,8 +91,15 @@ export function PromptInputBody({ children }: { children: ReactNode }) {
       <View className="flex flex-row items-center justify-between px-3 pb-3">
         <View className="flex flex-row items-center gap-1">
           {/* Attachments button */}
-          <Pressable className="flex h-7 w-7 items-center justify-center rounded-lg border border-border/40 transition-colors hover:bg-accent">
-            <Paperclip size={14} className="text-muted-foreground" />
+          <Pressable className="flex h-7 w-7 items-center justify-center rounded-lg bg-transparent active:bg-transparent">
+            {({ pressed }) => (
+              <Paperclip
+                size={14}
+                className={
+                  pressed ? "text-white" : "text-muted-foreground"
+                }
+              />
+            )}
           </Pressable>
           {/* Model selector mock */}
           <Pressable className="flex h-7 flex-row items-center gap-1.5 rounded-lg px-2 transition-colors hover:bg-accent">
@@ -110,7 +117,7 @@ export function PromptInputBody({ children }: { children: ReactNode }) {
  * resize: none removes the browser resize handle.
  */
 export function PromptInputTextarea({
-  placeholder = "Chat with Agent...",
+  placeholder = "Message",
   maxLength = 1000,
 }: {
   placeholder?: string;
@@ -121,12 +128,12 @@ export function PromptInputTextarea({
   return (
     <TextInput
       nativeID="composer"
-      className="min-h-24 w-full bg-transparent px-4 pt-3.5 pb-1.5 text-[13px] leading-relaxed text-foreground placeholder:text-muted-foreground/35 outline-none"
+      className="prompt-input-textarea min-h-24 w-full bg-transparent px-4 pt-3.5 pb-1.5 text-[13px] leading-relaxed text-foreground placeholder:text-muted-foreground/35 outline-none"
       style={{ maxHeight: 200, resize: "none" } as any}
       value={input}
       onChangeText={setInput}
       placeholder={placeholder}
-      placeholderTextColorClassName="tint-muted-foreground"
+      placeholderTextColorClassName="accent-muted-foreground"
       multiline
       maxLength={maxLength}
       onKeyPress={(e) => {
@@ -160,7 +167,7 @@ export function PromptInputSubmit() {
       }`}
     >
       {isGenerating ? (
-        <ActivityIndicator size="small" colorClassName="tint-background" />
+        <ActivityIndicator size="small" colorClassName="accent-background" />
       ) : (
         <ArrowUp
           size={16}
